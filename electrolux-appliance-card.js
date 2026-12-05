@@ -1236,8 +1236,9 @@ class ElectroluxApplianceCard extends HTMLElement {
     r.getElementById("err").textContent = "";
     const id = this._ids()[`${action}Btn`];
     if (!id) { r.getElementById("err").textContent = this._L.noCtl; return; }
+    this._press(action);
     try { await h.callService("button", "press", { entity_id: id }); }
-    catch (e) { r.getElementById("err").textContent = this._L.sendErr + (e.message || e); }
+    catch (e) { r.getElementById("err").textContent = this._L.sendErr + (e.message || e); this._busy = null; this._render(); }
   }
   async _pick(kind, option) {
     const r = this.shadowRoot, id = this._ids()[SELECTS[kind]];
@@ -1371,6 +1372,17 @@ class ElectroluxApplianceCard extends HTMLElement {
     return true;
   }
 
+  // a pressed button pulses until what the card shows changes (the appliance took the command) or the wait runs out;
+  // the same on the washer, the dryer and the robot vacuum as on the other cards (_gPress)
+  _press(key) {
+    this._busy = { key, sig: this._sig, t: Date.now() }; this._render();
+    clearTimeout(this._pendT); this._pendT = setTimeout(() => this._render(), WAIT_MS + 100);
+  }
+  _busyShow(sig, buttons) {
+    this._sig = sig;
+    if (this._busy && (this._busy.sig !== sig || Date.now() - this._busy.t > WAIT_MS)) this._busy = null;
+    for (const [key, el] of buttons) el.classList.toggle("wait", this._busy?.key === key);
+  }
   // a choice sent but not yet reported back by the appliance (the cloud can take a while): its menu pulses meanwhile
   _wait(key, value) {
     (this._pend ??= {})[key] = { v: value, t: Date.now() };
@@ -1430,6 +1442,8 @@ class ElectroluxApplianceCard extends HTMLElement {
     r.getElementById("pause").hidden = !s.canPause;
     r.getElementById("resume").hidden = !s.canResume;
     r.getElementById("stop").hidden = !s.canStop;
+    this._busyShow(JSON.stringify([s.pill, s.phase, s.canStart, s.canPause, s.canResume, s.canStop]),
+      ["start", "pause", "resume", "stop"].map(k => [k, r.getElementById(k)]));
     if (!s.canStop) this._ask(null);
     const picks = this._config.selects && powered && s.remote;
     const any = [this._fill("program", picks && s.pickProgram), this._fill("temperature", picks && s.pickOptions),
@@ -1644,7 +1658,7 @@ class ElectroluxApplianceCard extends HTMLElement {
         <div class="err" id="err"></div>
       </div>
     </ha-card>`;
-    const go = (id, service) => r.getElementById(id).addEventListener("click", () => this._vSend(service));
+    const go = (id, service) => r.getElementById(id).addEventListener("click", () => { this._press(id); this._vSend(service); });
     go("vstart", "start"); go("vpause", "pause"); go("vstop", "stop"); go("vhome", "return_to_base");
     r.getElementById("vfan").addEventListener("change", e => { e.target.blur(); this._wait("vfan", e.target.value); this._render(); this._vSend("set_fan_speed", { fan_speed: e.target.value }); });
     // a room: asked first, then cleaned with Home Assistant's clean_area (the rooms mapped in the robot's settings)
@@ -1664,7 +1678,7 @@ class ElectroluxApplianceCard extends HTMLElement {
     r.getElementById("err").textContent = "";
     if (!id) { r.getElementById("err").textContent = this._L.noCtl; return; }
     try { await this._hass.callService("vacuum", service, { entity_id: id, ...data }); }
-    catch (e) { r.getElementById("err").textContent = this._L.sendErr + (e.message || e); this._vFanKey = null; this._pend = {}; this._render(); }
+    catch (e) { r.getElementById("err").textContent = this._L.sendErr + (e.message || e); this._vFanKey = null; this._pend = {}; this._busy = null; this._render(); }
   }
 
   // the robot's entities: the configured one's device, else the first Electrolux robot vacuum
@@ -1756,6 +1770,8 @@ class ElectroluxApplianceCard extends HTMLElement {
     r.getElementById("vpause").hidden = !s.canPause;
     r.getElementById("vstop").hidden = !s.canStop;
     r.getElementById("vhome").hidden = !s.canHome;
+    this._busyShow(JSON.stringify([s.pill, s.resume, s.canStart, s.canPause, s.canStop, s.canHome]),
+      ["vstart", "vpause", "vstop", "vhome"].map(k => [k, r.getElementById(k)]));
 
     // suction: refilled only when the modes or the current one change, and not while the menu is open
     const sel = r.getElementById("vfan"), show = this._config.selects && s.fans.length > 1;
