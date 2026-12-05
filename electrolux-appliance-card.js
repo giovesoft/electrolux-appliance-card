@@ -33,7 +33,7 @@
 //                                         suction menu for a robot vacuum
 
 
-const ELECTROLUX_CARD_VERSION = "1.4.10";
+const ELECTROLUX_CARD_VERSION = "1.4.11";
 const CARD_TAG = "electrolux-appliance-card";
 
 // Built-in picture of the laundry turning in the drum, so the card is a single file that installs through the Marketplace (HACS).
