@@ -412,6 +412,7 @@ ha-card { display:block; box-sizing:border-box; height:100%; background:var(--bg
 .link:empty { display:none; }
 .link + .pill { margin-left:0; }
 .link ha-icon { --mdc-icon-size:18px; display:flex; color:var(--muted); }
+.link .rc { display:flex; width:18px; height:18px; color:var(--muted); } .link .rc svg { width:100%; height:100%; }
 .link .ok { color:#2fae5e; } .link .warn { color:#e08a00; } .link .bad { color:#e5484d; }
 .ctl button.lit { background:color-mix(in srgb, var(--c) 24%, var(--bg)); color:color-mix(in srgb, var(--c) 55%, var(--fg)); }
 .ctl button.ico { padding:0 11px; }
@@ -1110,6 +1111,12 @@ const ICON_CSS = `.icons { display:grid; grid-template-columns:repeat(4, 1fr); g
 
 const SELECTS = { program: "care_program", temperature: "temperature", spin: "spin_speed" };
 
+// the remote control icon: a small remote with a play key and the signal above it; crossed out when remote control is off
+const remoteSVG = off => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M5.6 7.2a9 9 0 0 1 12.8 0"/><path d="M8.6 10a5 5 0 0 1 6.8 0"/>
+  <rect x="7.5" y="12.5" width="9" height="9.5" rx="1.6"/><path d="M10.9 15.2l3 2.1-3 2.1z" fill="currentColor"/>
+  ${off ? '<path d="M3.5 3.5l17 17" stroke-width="2"/>' : ""}</svg>`;
+
 class ElectroluxApplianceCard extends HTMLElement {
   static getStubConfig() { return { appliance: "washer" }; }
   static async getConfigElement() {
@@ -1388,13 +1395,15 @@ class ElectroluxApplianceCard extends HTMLElement {
     const rc = h.states[ids.remote_control]?.state;
     if (online !== false && conn !== "off" && rc && !["unavailable", "unknown"].includes(rc)) {
       const tone = { enabled: "ok", not_safety_relevant_enabled: "warn", temporary_locked: "bad" }[rc] || "";
-      icons.push([rc === "enabled" || rc === "not_safety_relevant_enabled" ? "mdi:remote" : "mdi:remote-off", tone,
+      icons.push([rc === "enabled" || rc === "not_safety_relevant_enabled" ? "remote" : "remote-off", tone,
         `${L.remote}: ${this._say(ids.remote_control, rc, "rc")}`]);
     }
     const key = JSON.stringify(icons);
     if (key === this._linkKey) return;
     this._linkKey = key;
-    el.innerHTML = icons.map(([i, t, say]) => `<ha-icon class="${t}" icon="${i}" title="${esc(say)}" role="img" aria-label="${esc(say)}"></ha-icon>`).join("");
+    el.innerHTML = icons.map(([i, t, say]) => i.startsWith("mdi:")
+      ? `<ha-icon class="${t}" icon="${i}" title="${esc(say)}" role="img" aria-label="${esc(say)}"></ha-icon>`
+      : `<span class="rc ${t}" title="${esc(say)}" role="img" aria-label="${esc(say)}">${remoteSVG(i === "remote-off")}</span>`).join("");
   }
 
   _render() {
