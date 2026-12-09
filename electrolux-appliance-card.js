@@ -53,6 +53,7 @@ const ACTIVE = ["running", "paused", "delayed_start"];           // a cycle is u
 const RC_OK = ["enabled", "not_safety_relevant_enabled"];        // what hood and hob commands accept
 const DISH_PHASES = ["mainwash", "hotrinse", "coldrinse", "extrarinse", "ado_drying"];
 const WAIT_MS = 30000;   // how long a sent choice shows as waiting for the appliance
+const OPT_MS = 120000;   // how long a sent value is shown before the appliance confirms it (some take a minute)
 
 // ==== Small helpers: words, numbers, times, HTML ====
 const nice = v => String(v).replace(/_/g, " ").replace(/^\w/, c => c.toUpperCase());
@@ -83,6 +84,35 @@ const num1 = v => +(+v).toFixed(1);
 const tfmt = (v, unit) => isNaN(v) || v === null || v === "" ? "—" : `${minus(num1(v))}${unit ? " " + unit : ""}`;
 const deg = v => isNaN(v) || v === null ? "--" : `${minus(Math.round(v))}°`;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// ==== Optimistic updates: a sent value shown at once ====
+// What a command will change, worked out from the service and checked against what the entity says it accepts (its
+// options, modes, min and max): { state } and/or { attrs }, or null when the card can't tell. A cycle's buttons
+// (Start, Pause ...) are left out: what they do shows on another entity, and the appliance may refuse it.
+// The card shows the value until the appliance reports it, the command fails, or OPT_MS pass.
+const within = (v, lo, hi) => typeof v === "number" && isFinite(v) && !(v < +lo) && !(v > +hi);
+const PREDICT = {
+  "fan.turn_on": () => ({ state: "on" }), "fan.turn_off": () => ({ state: "off" }),
+  "humidifier.turn_on": () => ({ state: "on" }), "humidifier.turn_off": () => ({ state: "off" }),
+  "climate.turn_off": () => ({ state: "off" }),          // turn_on goes back to a mode the card can't know
+  "light.toggle": (s) => ({ on: { state: "off" }, off: { state: "on" } })[s.state] || null,
+  "switch.toggle": (s) => ({ on: { state: "off" }, off: { state: "on" } })[s.state] || null,
+  "fan.set_preset_mode": (s, a, d) => a.preset_modes?.includes(d.preset_mode) ? { attrs: { preset_mode: d.preset_mode } } : null,
+  "fan.set_percentage": (s, a, d) => within(d.percentage, 1, 100) ? { attrs: { percentage: d.percentage } } : null,
+  "climate.set_temperature": (s, a, d) => within(d.temperature, a.min_temp, a.max_temp) ? { attrs: { temperature: d.temperature } } : null,
+  "climate.set_hvac_mode": (s, a, d) => a.hvac_modes?.includes(d.hvac_mode) ? { state: d.hvac_mode } : null,
+  "climate.set_fan_mode": (s, a, d) => a.fan_modes?.includes(d.fan_mode) ? { attrs: { fan_mode: d.fan_mode } } : null,
+  "humidifier.set_humidity": (s, a, d) => within(d.humidity, a.min_humidity, a.max_humidity) ? { attrs: { humidity: d.humidity } } : null,
+  "humidifier.set_mode": (s, a, d) => a.available_modes?.includes(d.mode) ? { attrs: { mode: d.mode } } : null,
+  "vacuum.set_fan_speed": (s, a, d) => a.fan_speed_list?.includes(d.fan_speed) ? { attrs: { fan_speed: d.fan_speed } } : null,
+  "select.select_option": (s, a, d) => a.options?.includes(d.option) ? { state: d.option } : null,
+  "number.set_value": (s, a, d) => within(d.value, a.min, a.max) ? { state: String(d.value) } : null,
+};
+const predict = (domain, service, s, data) => (s && s.state !== "unavailable" && PREDICT[`${domain}.${service}`]?.(s, s.attributes || {}, data)) || null;
+// the appliance reported what was sent (numbers loosely: the speed in percent comes back rounded to its steps)
+const sameValue = (x, y, tol) => String(x) === String(y) || Math.abs(parseFloat(x) - parseFloat(y)) <= tol;
+const confirmed = (s, p) => (p.state == null || sameValue(s.state, p.state, .01)) && Object.entries(p.attrs || {}).every(([k, v]) =>
+  sameValue(s.attributes?.[k], v, k === "percentage" ? (s.attributes.percentage_step || 1) / 2 + .01 : .01));
 
 // ==== Words: the card's own labels in English, German and Italian ====
 // Fallback labels, used when the card's language is forced (with language: auto the card uses Home Assistant's own translations).
@@ -150,6 +180,7 @@ const TEXT = {
         remote: "Remote control", remoteOff: "Remote control is off: enable it on the machine to control it from here", rpm: "rpm", cold: "Cold",
         askStop: n => `Stop the ${n.toLowerCase()}? This cancels the current cycle.`,
         noCtl: "Couldn't find that control for this machine in Home Assistant.", sendErr: "Couldn't send that: ",
+        sent: "Showing what you sent: waiting for the appliance to confirm it", noConfirm: "The appliance hasn't confirmed the change: showing what it last reported.",
         doorOpen: "Door open", doorClosed: "Door closed", doorLocked: "Door locked (cycle running)", doorUnlocked: "Door unlocked" ,
         dishwasher: "Dishwasher", oven: "Oven", hob: "Hob", hood: "Hood", fridge: "Fridge freezer", air_conditioner: "Air conditioner",
         air_purifier: "Air purifier", dehumidifier: "Dehumidifier", door2: "Door", light: "Light", on: "On", off: "Off", turnOn: "Turn on", turnOff: "Turn off",
@@ -167,6 +198,7 @@ const TEXT = {
         rpm: "U/min", cold: "Kalt",
         askStop: n => `${n} stoppen? Das laufende Programm wird abgebrochen.`,
         noCtl: "Diese Funktion wurde für das Gerät in Home Assistant nicht gefunden.", sendErr: "Konnte nicht gesendet werden: ",
+        sent: "Angezeigt wird das Gesendete: warte auf die Bestätigung des Geräts", noConfirm: "Das Gerät hat die Änderung nicht bestätigt: angezeigt wird der zuletzt gemeldete Zustand.",
         doorOpen: "Tür offen", doorClosed: "Tür geschlossen", doorLocked: "Tür verriegelt (Programm läuft)", doorUnlocked: "Tür entriegelt" ,
         dishwasher: "Geschirrspüler", oven: "Backofen", hob: "Kochfeld", hood: "Dunstabzug", fridge: "Kühl-Gefrierkombi", air_conditioner: "Klimagerät",
         air_purifier: "Luftreiniger", dehumidifier: "Luftentfeuchter", door2: "Tür", light: "Licht", on: "An", off: "Aus", turnOn: "Einschalten", turnOff: "Ausschalten",
@@ -184,6 +216,7 @@ const TEXT = {
         remoteOff: "Il controllo remoto è disattivato: attivalo sulla macchina per comandarla da qui", rpm: "giri", cold: "Freddo",
         askStop: n => `Fermare ${n.toLowerCase()}? Il ciclo in corso verrà annullato.`,
         noCtl: "Comando non trovato per questa macchina in Home Assistant.", sendErr: "Invio non riuscito: ",
+        sent: "Mostro quanto inviato: in attesa che l'apparecchio lo confermi", noConfirm: "L'apparecchio non ha confermato la modifica: mostro l'ultimo stato ricevuto.",
         doorOpen: "Oblò aperto", doorClosed: "Oblò chiuso", doorLocked: "Oblò bloccato (ciclo in corso)", doorUnlocked: "Oblò sbloccato" ,
         dishwasher: "Lavastoviglie", oven: "Forno", hob: "Piano cottura", hood: "Cappa", fridge: "Frigorifero", air_conditioner: "Condizionatore",
         air_purifier: "Purificatore", dehumidifier: "Deumidificatore", door2: "Porta", light: "Luce", on: "Acceso", off: "Spento", turnOn: "Accendi", turnOff: "Spegni",
@@ -439,6 +472,7 @@ ha-card { display:block; box-sizing:border-box; height:100%; background:var(--bg
 .link:empty { display:none; }
 .link + .pill { margin-left:0; }
 .link ha-icon { --mdc-icon-size:18px; display:flex; color:var(--muted); }
+.link ha-icon.sent { color:var(--c); animation:wait 1.1s ease-in-out infinite; }
 .link .rc { display:flex; width:18px; height:18px; color:var(--muted); } .link .rc svg { width:100%; height:100%; }
 .link .ok { color:#2fae5e; } .link .warn { color:#e08a00; } .link .bad { color:#e5484d; }
 .ctl button.lit { background:color-mix(in srgb, var(--c) 24%, var(--bg)); color:color-mix(in srgb, var(--c) 55%, var(--fg)); }
@@ -531,7 +565,7 @@ class Appliance {
   static device(byDev, h, c) { return Object.keys(byDev).find(d => deviceKind(byDev[d], h) === c.appliance); }
 
   constructor(card) { this.card = card; }
-  get hass() { return this.card._hass; }
+  get hass() { return this.card._view || this.card._hass; }   // with the values sent and not yet reported
   get config() { return this.card._config; }
   get L() { return this.card._L; }
 
@@ -1591,7 +1625,7 @@ class ElectroluxApplianceCard extends HTMLElement {
   }
   disconnectedCallback() { clearInterval(this._timer); }
   set hass(h) {
-    this._hass = h;
+    this._hass = this._view = h;
     if (this._showcase || !this.shadowRoot) return;
     if (this._langFor(h) !== this._lang) this._build();   // Home Assistant's language arrived or changed
     this._render();
@@ -1614,7 +1648,7 @@ class ElectroluxApplianceCard extends HTMLElement {
   // an entity's state (or another of its values) in words: Home Assistant's own translation when the card follows
   // Home Assistant's language, else the card's labels, else the raw value tidied up
   _say(id, value, kind) {
-    const st = id && this._hass.states[id], v = value ?? st?.state;
+    const st = id && this._view.states[id], v = value ?? st?.state;
     if (v == null) return "";
     if (this._config.language === "auto" && st && this._hass.formatEntityState) {
       try { const t = this._hass.formatEntityState(st, v); if (t && t !== v) return t; } catch (e) { /* older Home Assistant */ }
@@ -1623,7 +1657,7 @@ class ElectroluxApplianceCard extends HTMLElement {
   }
   // an attribute's value in words (fan mode, preset ...): Home Assistant's translation, else the card's labels
   _attrSay(id, attr, v, kind) {
-    const st = this._hass.states[id];
+    const st = this._view.states[id];
     if (this._config.language === "auto" && st && this._hass.formatEntityAttributeValue) {
       try { const t = this._hass.formatEntityAttributeValue(st, attr, v); if (t && t !== v) return t; } catch (e) { /* older Home Assistant */ }
     }
@@ -1638,7 +1672,7 @@ class ElectroluxApplianceCard extends HTMLElement {
 
   // ---- the appliance's entities ----
   // an entity's state when it has one
-  _st(id) { const s = id && this._hass?.states[id]; return s && !["unknown", "unavailable", ""].includes(s.state) ? s : null; }
+  _st(id) { const s = id && this._view?.states[id]; return s && !["unknown", "unavailable", ""].includes(s.state) ? s : null; }
   // the device's entities, found by device and translation_key (their IDs follow the device name): by translation key
   // (buttons as <key>Btn), the first of each domain (_dom), sensors by device class (_dc) and all of them (_ents).
   // Worked out again only when Home Assistant's entity registry changes.
@@ -1671,7 +1705,7 @@ class ElectroluxApplianceCard extends HTMLElement {
     this._title = c.name || L[c.appliance];
     // what's on screen, so each part is redrawn only when it changes
     this._ui = { cls: [], shape: null, ctl: null, menus: null, opts: {}, sig: null };
-    this._s = null; this._asking = null; this._busy = null; this._linkKey = null;
+    this._s = null; this._asking = null; this._busy = null; this._linkKey = null; this._opt = {};
     const r = this.shadowRoot || this.attachShadow({ mode: "open" }), $ = id => r.getElementById(id);
     r.innerHTML = `<style>${CSS}</style>
     <ha-card class="${type.family} ${c.appliance} ${app.cardClass()}" style="--c:${esc(c.colour)}">
@@ -1689,7 +1723,7 @@ class ElectroluxApplianceCard extends HTMLElement {
     $("ctl").addEventListener("click", e => {
       const el = e.target.closest("button"), b = el && this._s?.buttons.find(x => x.key === el.dataset.k);
       if (!b) return;
-      const go = () => { this._press(b.key); b.run(); };
+      const go = () => { this._press(b.key); b.run(); if (this._busy) this._busy.open = false; };
       if (b.confirm) this._ask({ key: b.key, text: b.confirm, run: go }); else go();
     });
     $("askNo").addEventListener("click", () => this._ask(null));
@@ -1711,6 +1745,7 @@ class ElectroluxApplianceCard extends HTMLElement {
     // Home Assistant tells whether the theme is light or dark: the scenes behind the appliances follow it
     r?.querySelector("ha-card")?.classList.toggle("lightbg", h?.themes?.darkMode === false);
     if (!r || !h || !this._ui) return;
+    this._view = this._overlay();
     this._link();
     const app = this._app, ids = this._ids(), ui = this._ui, $ = id => r.getElementById(id);
     const s = this._s = app.read(ids);
@@ -1745,7 +1780,9 @@ class ElectroluxApplianceCard extends HTMLElement {
     }
     // a pressed button pulses until what the card shows changes (the appliance took the command) or the wait runs out
     ui.sig = JSON.stringify([key, s.pill, s.rows]);
-    if (this._busy && (this._busy.sig !== ui.sig || Date.now() - this._busy.t > WAIT_MS)) this._busy = null;
+    // (one whose value the card shows already: until the appliance reports it)
+    const b = this._busy;
+    if (b && (b.opt ? !this._opt[b.opt] : b.sig !== ui.sig || Date.now() - b.t > WAIT_MS)) this._busy = null;
     for (const el of ctl.querySelectorAll("button")) el.classList.toggle("wait", el.dataset.k === this._busy?.key);
     // the question goes when what it's about does
     const asked = this._asking?.key;
@@ -1783,6 +1820,7 @@ class ElectroluxApplianceCard extends HTMLElement {
       const tone = { enabled: "ok", not_safety_relevant_enabled: "warn", temporary_locked: "bad" }[rc] || "";
       icons.push([RC_OK.includes(rc) ? "remote" : "remote-off", tone, `${L.remote}: ${this._say(ids.remote_control, rc, "rc")}`]);
     }
+    if (Object.keys(this._opt).length) icons.unshift(["mdi:cloud-sync-outline", "sent", L.sent]);
     const key = JSON.stringify(icons);
     if (key === this._linkKey) return;
     this._linkKey = key;
@@ -1792,12 +1830,42 @@ class ElectroluxApplianceCard extends HTMLElement {
   }
 
   // ---- talking to Home Assistant ----
+  // A command whose effect the card can tell (PREDICT) shows at once, like in the Electrolux app, with an icon by the
+  // status that says so: the appliance can take a minute to report it through the cloud.
   async _call(domain, service, data) {
-    const err = this.shadowRoot.getElementById("err");
+    const err = this.shadowRoot.getElementById("err"), id = data.entity_id;
     err.textContent = "";
-    if (!data.entity_id) { err.textContent = this._L.noCtl; return; }
+    if (!id) { err.textContent = this._L.noCtl; return; }
+    const guess = predict(domain, service, this._view?.states[id], data), was = this._opt[id];
+    let sent = null;
+    if (guess) {
+      sent = this._opt[id] = { state: guess.state ?? was?.state, attrs: { ...was?.attrs, ...guess.attrs }, t: Date.now() };
+      if (this._busy?.open) this._busy.opt = id;          // the button pressed pulses until the appliance reports it
+      setTimeout(() => this._render(), OPT_MS + 100);
+      this._render();
+    }
     try { await this._hass.callService(domain, service, data); }
-    catch (e) { err.textContent = this._L.sendErr + (e.message || e); this._ui.opts = {}; this._pend = {}; this._busy = null; this._render(); }
+    catch (e) {
+      if (sent && this._opt[id] === sent) delete this._opt[id];
+      err.textContent = this._L.sendErr + (e.message || e); this._ui.opts = {}; this._pend = {}; this._busy = null; this._render();
+    }
+  }
+  // Home Assistant's states with the values sent and not yet reported laid over them: what the card shows. A value
+  // goes when the appliance reports it, when its entity becomes unavailable, or after OPT_MS (then the card says so).
+  _overlay() {
+    const h = this._hass, opt = this._opt;
+    if (!Object.keys(opt).length) return h;
+    const states = { ...h.states };
+    let any = false, late = false;
+    for (const [id, p] of Object.entries(opt)) {
+      const s = h.states[id];
+      if (!s || s.state === "unavailable" || confirmed(s, p)) { delete opt[id]; continue; }
+      if (Date.now() - p.t > OPT_MS) { delete opt[id]; late = true; continue; }
+      states[id] = { ...s, state: p.state ?? s.state, attributes: { ...s.attributes, ...p.attrs } };
+      any = true;
+    }
+    if (late) this.shadowRoot.getElementById("err").textContent = this._L.noConfirm;
+    return any ? { ...h, states } : h;
   }
   // the question before a command (Stop, a room to clean): a = { key, text, run }, or null to close it
   _ask(a) {
@@ -1809,7 +1877,7 @@ class ElectroluxApplianceCard extends HTMLElement {
   }
   // a pressed button, a choice sent: shown as waiting until the appliance reports it (the cloud can take a while)
   _press(key) {
-    this._busy = { key, sig: this._ui.sig, t: Date.now() };
+    this._busy = { key, sig: this._ui.sig, t: Date.now(), open: true };
     for (const el of this.shadowRoot.getElementById("ctl").querySelectorAll("button")) el.classList.toggle("wait", el.dataset.k === key);
     this._recheck();
   }
@@ -1818,6 +1886,7 @@ class ElectroluxApplianceCard extends HTMLElement {
     this._recheck();
   }
   _waiting(key, cur) {
+    if (this._opt[key.split("|")[0]]) return true;          // its entity has a value the appliance hasn't reported yet
     const p = this._pend?.[key];
     if (p && (String(cur) === String(p.v) || Date.now() - p.t > WAIT_MS)) delete this._pend[key];
     return !!this._pend?.[key];

@@ -138,9 +138,17 @@ fridges and air appliances have no remote control setting, so they show only the
 
 ### Waiting for the appliance
 
-Commands go through the Electrolux cloud, so an appliance can take a few seconds to report a change. Meanwhile the
-menu or button you used pulses gently, and the menu keeps your choice. It stops once the appliance reports the
-change, or after 30 seconds.
+Commands go through the Electrolux cloud, so an appliance can take a while to report a change: some take a minute.
+
+When the card can tell what a command will change, it shows the new value at once, like the Electrolux app does.
+This covers power, light, child lock, modes, speed, fan, target temperature and humidity, and the menus' values. The
+card shows a value early only if the appliance lists it as allowed. While the change is unconfirmed, a pulsing cloud icon
+next to the status says so (hover it for the text), and the menu or button you used pulses gently. The appliance's
+reported state replaces the shown value once it arrives. If the command fails, the card goes back to what the
+appliance last reported. It does the same after 2 minutes without a report, and says so.
+
+Starting, pausing or stopping a cycle depends on the appliance (the door, a delayed start, remote control), so the
+card doesn't guess those. The button pulses until the appliance reports the change, or for up to 30 seconds.
 
 ### Lining cards up
 
