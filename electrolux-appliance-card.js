@@ -47,7 +47,7 @@
 // =====================================================================================================================
 
 // ==== Shared constants ====
-const VERSION = "1.4.11";
+const VERSION = "1.4.12";
 const CARD_TAG = "electrolux-appliance-card";
 const ACTIVE = ["running", "paused", "delayed_start"];           // a cycle is under way
 const RC_OK = ["enabled", "not_safety_relevant_enabled"];        // what hood and hob commands accept
