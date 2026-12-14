@@ -1,6 +1,6 @@
 # Electrolux Appliance Card
 
-[![Marketplace Custom](https://img.shields.io/badge/Marketplace-Custom-41BDF5?logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![Marketplace Default](https://img.shields.io/badge/Marketplace-Default-41BDF5?logo=homeassistantcommunitystore&logoColor=white)](https://my.home-assistant.io/redirect/hacs_repository/?owner=giovesoft&repository=electrolux-appliance-card&category=plugin)
 [![Validate](https://github.com/giovesoft/electrolux-appliance-card/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/giovesoft/electrolux-appliance-card/actions/workflows/validate.yml)
 
 Your Electrolux appliances, live on your Home Assistant dashboard.
@@ -66,13 +66,12 @@ To enable one: **Settings → Devices & services → Electrolux**, open your app
 From Home Assistant 2026.12, HACS is called **Marketplace**. On older versions, read *HACS* wherever this
 section says *Marketplace*.
 
+1. Open **Marketplace** and search for **Electrolux Appliance Card**.
+2. Download it and refresh the browser.
+
+Or open it in the Marketplace straight away:
+
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=giovesoft&repository=electrolux-appliance-card&category=plugin)
-
-Or by hand in the Marketplace:
-
-1. Open **Marketplace**, then **⋮ → Custom repositories**.
-2. Add `https://github.com/giovesoft/electrolux-appliance-card` with the type **Dashboard**.
-3. Find **Electrolux Appliance Card** in the list, download it and refresh the browser.
 
 ### Without the Marketplace
 
