@@ -7,7 +7,7 @@
 //                                            Stop appear when Remote Control is enabled and the machine will take them.
 //                                            Programme, temperature and spin can be picked from the card before starting.
 //   appliance: vacuum                        the robot seen from above in front of its dock, with a battery ring round it,
-//                                            Start / Resume, Pause, Stop, Dock and a suction menu.
+//                                            Start / Resume, Pause, Stop, Dock, a suction menu and the rooms to clean.
 //   appliance: dishwasher | oven | hob | hood | fridge | air_conditioner | air_purifier | dehumidifier
 //                                            the appliance drawn with its live state, its controls and its menus
 //
@@ -30,7 +30,7 @@
 //   images: /local/myimg/                 optional: your own washer.svg, dryer.svg and laundry-drum.webp
 //   language: auto | en | de | it         default auto = Home Assistant's language
 //   selects: true | false                 default true: programme / temperature / spin pickers when the machine is ready,
-//                                         suction menu for a robot vacuum
+//                                         suction and rooms menus for a robot vacuum
 //
 // The file, section by section:
 //   1. CORE         constants, helpers, words, shared drawings, finding the entities, the look
@@ -188,7 +188,7 @@ const TEXT = {
         residual: "Residual heat", zone: "Zone", none: "None", target: "Target", room: "Room", mode: "Mode", speed: "Speed",
         humidity: "Humidity", fridgeC: "Fridge", freezer: "Freezer", extra: "Extra cavity", filters: "Filters", water: "Water", air: "Air",
         doors: "Doors", allClosed: "Closed", isOpen: n => `${n}: door open`, probe: "Probe", time: "Time", charcoal: "Charcoal filter", no: "No",
-        short: { fridge: "Fridge", freezer: "Freezer", extracavity: "Extra", icemaker: "Ice" }, ice: "Ice maker", area: "Room", cleanRoom: n => `Clean ${n}?`,
+        short: { fridge: "Fridge", freezer: "Freezer", extracavity: "Extra", icemaker: "Ice" }, ice: "Ice maker", area: "Room", askRooms: "Rooms to clean", cleanRooms: n => n === 1 ? "Clean 1 room" : `Clean ${n} rooms`,
         quality: { good: "Good air", fair: "Fair air", poor: "Poor air" }, },
   de: { washer: "Waschmaschine", dryer: "Trockner", vacuum: "Saugroboter", clean: "Reinigen", home: "Zur Station", suction: "Saugstufe",
         battery: "Akku", charging: "Lädt", start: "Start", pause: "Pause", resume: "Fortsetzen", stop: "Stopp", cancel: "Abbrechen", yes: "Ja",
@@ -206,7 +206,7 @@ const TEXT = {
         residual: "Restwärme", zone: "Zone", none: "Keine", target: "Soll", room: "Raum", mode: "Modus", speed: "Stufe",
         humidity: "Luftfeuchte", fridgeC: "Kühlteil", freezer: "Gefrierteil", extra: "Zusatzfach", filters: "Filter", water: "Wasser", air: "Luft",
         doors: "Türen", allClosed: "Geschlossen", isOpen: n => `${n}: Tür offen`, probe: "Kerntemp.", time: "Zeit", charcoal: "Kohlefilter", no: "Nein",
-        short: { fridge: "Kühl", freezer: "Gefrier", extracavity: "Extra", icemaker: "Eis" }, ice: "Eisbereiter", area: "Raum", cleanRoom: n => `${n} reinigen?`,
+        short: { fridge: "Kühl", freezer: "Gefrier", extracavity: "Extra", icemaker: "Eis" }, ice: "Eisbereiter", area: "Raum", askRooms: "Welche Räume reinigen?", cleanRooms: n => n === 1 ? "1 Raum reinigen" : `${n} Räume reinigen`,
         quality: { good: "Gute Luft", fair: "Mäßige Luft", poor: "Schlechte Luft" }, },
   it: { washer: "Lavatrice", dryer: "Asciugatrice", vacuum: "Robot aspirapolvere", clean: "Pulisci", home: "Alla base", suction: "Aspirazione",
         battery: "Batteria", charging: "In carica", start: "Avvia", pause: "Pausa", resume: "Riprendi", stop: "Stop", cancel: "Annulla", yes: "Sì",
@@ -224,7 +224,7 @@ const TEXT = {
         residual: "Calore residuo", zone: "Zona", none: "Nessuna", target: "Impostata", room: "Ambiente", mode: "Modalità", speed: "Velocità",
         humidity: "Umidità", fridgeC: "Frigo", freezer: "Congelatore", extra: "Vano extra", filters: "Filtri", water: "Acqua", air: "Aria",
         doors: "Porte", allClosed: "Chiuse", isOpen: n => `${n}: porta aperta`, probe: "Sonda", time: "Tempo", charcoal: "Filtro carbone", no: "No",
-        short: { fridge: "Frigo", freezer: "Freezer", extracavity: "Extra", icemaker: "Ghiaccio" }, ice: "Ghiaccio", area: "Stanza", cleanRoom: n => `Pulire ${n}?`,
+        short: { fridge: "Frigo", freezer: "Freezer", extracavity: "Extra", icemaker: "Ghiaccio" }, ice: "Ghiaccio", area: "Stanza", askRooms: "Stanze da pulire", cleanRooms: n => n === 1 ? "Pulisci 1 stanza" : `Pulisci ${n} stanze`,
         quality: { good: "Aria buona", fair: "Aria discreta", poor: "Aria scarsa" }, },
 };
 const LANGS = Object.keys(TEXT);
@@ -413,11 +413,31 @@ ha-card { display:block; box-sizing:border-box; height:100%; background:var(--bg
 .ctl button:hover { background:color-mix(in srgb, var(--fg) 14%, var(--bg)); }
 .ctl button:active { background:var(--c); color:#000; }
 .opts { flex:1; min-width:0; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; align-content:end; }
-.opts label { display:flex; flex-direction:column; gap:3px; font-size:11.5px; color:var(--muted); min-width:0; }
-.opts label > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.opts > * { display:flex; flex-direction:column; gap:3px; font-size:11.5px; color:var(--muted); min-width:0; }
+.opts > * > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .opts select { font:500 13.5px inherit; font-family:inherit; color:var(--fg); background:var(--chip); border:1px solid var(--chip-line); border-radius:10px;
   padding:0 8px; height:32px; min-width:0; width:100%; cursor:pointer; text-overflow:ellipsis; }
 .opts select:focus { outline:1px solid var(--c); }
+/* a menu of several values: a button that looks like the menus, and its panel of checkboxes over the picture */
+.opts button { display:flex; align-items:center; gap:4px; font:500 13.5px inherit; font-family:inherit; color:var(--fg); background:var(--chip);
+  border:1px solid var(--chip-line); border-radius:10px; padding:0 4px 0 8px; height:32px; min-width:0; width:100%; cursor:pointer; }
+.opts button span { flex:1; min-width:0; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.opts button ha-icon { --mdc-icon-size:18px; flex:none; color:var(--muted); }
+.opts button:focus-visible, .many button:focus-visible { outline:2px solid var(--c); outline-offset:1px; }
+.many { position:absolute; left:2%; right:2%; top:1%; max-height:86%; z-index:2; box-sizing:border-box; display:flex; flex-direction:column; gap:8px;
+  padding:12px; border-radius:14px; background:var(--bg); color:var(--fg); border:1px solid var(--chip-line); box-shadow:0 6px 20px #0006; cursor:default; }
+.many[hidden] { display:none; }
+.many .mt { font-size:13.5px; font-weight:600; }
+.many .ml { min-height:0; overflow-y:auto; overscroll-behavior:contain; display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:6px; }
+.many label { display:flex; align-items:center; gap:8px; min-width:0; min-height:40px; box-sizing:border-box; padding:4px 10px; border-radius:10px;
+  background:var(--chip); font-size:13.5px; cursor:pointer; }
+.many label:has(:checked) { background:color-mix(in srgb, var(--c) 24%, var(--bg)); }
+.many label span { min-width:0; overflow-wrap:anywhere; }
+.many input { flex:none; width:18px; height:18px; margin:0; accent-color:var(--c); cursor:pointer; }
+.many .mb { display:flex; justify-content:flex-end; gap:6px; }
+.many button { font:600 13.5px inherit; font-family:inherit; color:var(--fg); background:var(--chip); border:none; border-radius:999px; padding:0 14px; height:36px; cursor:pointer; }
+.many .go { background:var(--c); color:#000; }
+.many .go:disabled { opacity:.45; cursor:default; }
 .opts option { background:var(--bg); color:var(--fg); }
 .hint { align-self:center; font-size:12px; line-height:1.35; color:var(--muted); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .ask { position:absolute; inset:0; z-index:1; display:flex; align-items:center; gap:6px; padding:0 3px 0 12px; border-radius:999px;
@@ -465,7 +485,7 @@ ha-card { display:block; box-sizing:border-box; height:100%; background:var(--bg
 .gsvg .led { fill:#4a4f55; transition:fill .6s; } .on .gsvg .led { fill:var(--c); }
 .pill.warn { --t:#e08a00; }
 /* a choice sent, waiting for the appliance to report it */
-.opts label.wait select, .ctl button.wait { animation:wait 1.1s ease-in-out infinite; }
+.opts .wait select, .opts .wait button, .ctl button.wait { animation:wait 1.1s ease-in-out infinite; }
 @keyframes wait { 50% { opacity:.45; } }
 /* connection and remote control, next to the status */
 .link { flex:none; display:flex; align-items:center; gap:2px; margin-left:auto; }
@@ -550,7 +570,7 @@ const ICON_CSS = `.icons { display:grid; grid-template-columns:repeat(4, 1fr); g
 //     pill      the status next to the title, tone its colour (run, cool, done, warn, bad)
 //     cls, vars classes and CSS variables on the card, for the drawing's animations
 //     buttons   btn(...) - with confirm: a question asked first;  chips  info next to the buttons
-//     selects   menus from this.sel, this.num or this.list - with confirm too;  hint  shown when there are no menus
+//     selects   menus from this.sel, this.num or this.list (more.many: several values);  hint  shown when there are no menus
 //     rows      the info panel, [label, value]
 //     paint(r)  updates the drawing; tick(r) too, and every second (countdowns)
 // One object of the type is made for each card, so it can keep what it needs between updates.
@@ -606,10 +626,12 @@ class Appliance {
   }
 
   // ---- menus ----
-  // a menu from any list of values; more.min: the fewest values worth a menu, more.confirm(name): ask before picking
+  // a menu from any list of values; more.min: the fewest values worth a menu
+  // more.many = { title, go(n), none }: several values, ticked in a panel and sent together, as a list, by its button
+  // (go(n): its label with n ticked, none: with nothing ticked)
   list(key, label, values, cur, say, pick, more = {}) {
     if (!key || values.length < (more.min ?? 2)) return null;
-    return { key: `${key}|${label}`, label, options: values.map(v => [String(v), say(v)]), cur: cur == null ? "" : String(cur), pick, confirm: more.confirm };
+    return { key: `${key}|${label}`, label, options: values.map(v => [String(v), say(v)]), cur: cur == null ? "" : String(cur), pick, many: more.many };
   }
   // a menu from a select entity: o.sort by name, or in o.order; o.kind for the card's own labels
   sel(id, label, o = {}) {
@@ -1536,13 +1558,13 @@ class Vacuum extends Appliance {
       has("pause") && is("cleaning", "returning") && btn("pause", "mdi:pause", L.pause, call("pause")),
       has("stop") && is("cleaning", "paused", "returning") && btn("stop", "mdi:stop", L.stop, call("stop")),
       has("home") && is("cleaning", "paused", "idle", "error") && btn("home", "mdi:home-import-outline", L.home, call("return_to_base"))];
-    // suction, and a room to clean: asked first, then cleaned with clean_area (the rooms mapped in the robot's settings)
+    // suction, and the rooms to clean: one or more, sent together to clean_area (the rooms mapped in the robot's settings)
     const selects = [];
     if (c.selects && !offline) {
       if (has("fan")) selects.push(this.list(id, L.suction, a.fan_speed_list || [], a.fan_speed, fanSay, v => call("set_fan_speed", { fan_speed: v })()));
       const areas = has("area") && is("docked", "idle", "paused", "error", "returning") ? this.areas(id) : [], names = Object.fromEntries(areas);
-      selects.push(this.list(id, L.area, areas.map(([x]) => x), "", x => names[x], x => call("clean_area", { cleaning_area_id: [x] })(),
-        { min: 1, confirm: name => L.cleanRoom(name) }));
+      selects.push(this.list(id, L.area, areas.map(([x]) => x), "", x => names[x], list => call("clean_area", { cleaning_area_id: list })(),
+        { min: 1, many: { title: L.askRooms, none: L.clean, go: L.cleanRooms } }));
     }
     return { main: id, pill: charging ? L.charging : text,
       tone: offline || state === "error" ? "bad" : is("cleaning", "returning") ? "run" : charging ? "cool" : state === "docked" ? "done" : "",
@@ -1705,7 +1727,7 @@ class ElectroluxApplianceCard extends HTMLElement {
     this._title = c.name || L[c.appliance];
     // what's on screen, so each part is redrawn only when it changes
     this._ui = { cls: [], shape: null, ctl: null, menus: null, opts: {}, sig: null };
-    this._s = null; this._asking = null; this._busy = null; this._linkKey = null; this._opt = {};
+    this._s = null; this._asking = null; this._busy = null; this._linkKey = null; this._opt = {}; this._ticked = {}; this._open = null;
     const r = this.shadowRoot || this.attachShadow({ mode: "open" }), $ = id => r.getElementById(id);
     r.innerHTML = `<style>${CSS}</style>
     <ha-card class="${type.family} ${c.appliance} ${app.cardClass()}" style="--c:${esc(c.colour)}">
@@ -1716,6 +1738,8 @@ class ElectroluxApplianceCard extends HTMLElement {
       <div class="pic" id="pic" style="${app.picStyle()};${c.max_width ? `--maxw:${esc(c.max_width)}` : ""}">
         <div class="gpic" id="gpic"></div>
         <div class="panel" id="rows"></div>
+        <div class="many" id="many" role="group" aria-labelledby="manyT" hidden><div class="mt" id="manyT"></div><div class="ml" id="manyL"></div>
+          <div class="mb"><button id="manyNo">${L.cancel}</button><button class="go" id="manyYes"></button></div></div>
         <div class="err" id="err"></div>
       </div>
     </ha-card>`;
@@ -1728,14 +1752,33 @@ class ElectroluxApplianceCard extends HTMLElement {
     });
     $("askNo").addEventListener("click", () => this._ask(null));
     $("askYes").addEventListener("click", () => { const a = this._asking; this._ask(null); a?.run(); });
-    // a menu: the choice is sent at once (and pulses until the appliance reports it), or after a question (a room to clean)
+    // a menu: the choice is sent at once (and pulses until the appliance reports it)
     $("opts").addEventListener("change", e => {
       const sel = e.target, x = this._s?.selects.find(s => s.key === sel.dataset.k), v = sel.value;
       sel.blur();
       if (!x || v === "") return;
-      if (x.confirm) this._ask({ key: x.key, text: x.confirm(sel.selectedOptions[0].textContent), run: () => x.pick(v), sel, cur: x.cur });
-      else { this._wait(x.key, v); sel.parentElement.classList.add("wait"); x.pick(v); }
+      this._wait(x.key, v); sel.parentElement.classList.add("wait"); x.pick(v);
     });
+    // a menu of several values: its button opens the panel; what's ticked is sent together, in the order it was ticked
+    $("opts").addEventListener("click", e => {
+      const el = e.target.closest("button");
+      if (el) this._openMany(this._open === el.dataset.k ? null : el.dataset.k);
+    });
+    $("manyL").addEventListener("change", e => {
+      const v = e.target.value, was = (this._ticked[this._open] || []).filter(x => x !== v);
+      this._ticked[this._open] = e.target.checked ? [...was, v] : was;
+      this._renderMenus(this._s);
+    });
+    $("manyNo").addEventListener("click", () => { delete this._ticked[this._open]; this._openMany(null); });
+    $("manyYes").addEventListener("click", () => {
+      const x = this._s?.selects.find(m => m.key === this._open), values = this._ticked[this._open] || [];
+      if (!x || !values.length) return;
+      delete this._ticked[x.key];
+      this._openMany(null);
+      x.pick(values);
+    });
+    $("many").addEventListener("click", e => e.stopPropagation());     // not a click on the picture
+    $("many").addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); this._openMany(null); } });
     $("pic").addEventListener("click", () => this.dispatchEvent(new CustomEvent("hass-more-info",
       { detail: { entityId: this._s?.main }, bubbles: true, composed: true })));
   }
@@ -1786,7 +1829,7 @@ class ElectroluxApplianceCard extends HTMLElement {
     for (const el of ctl.querySelectorAll("button")) el.classList.toggle("wait", el.dataset.k === this._busy?.key);
     // the question goes when what it's about does
     const asked = this._asking?.key;
-    if (asked && !s.buttons.some(b => b.key === asked) && !s.selects.some(x => x.key === asked)) this._ask(null);
+    if (asked && !s.buttons.some(b => b.key === asked)) this._ask(null);
   }
 
   // menus: the labels change rarely; each menu is refilled when its values change, and not while it's open
@@ -1794,9 +1837,12 @@ class ElectroluxApplianceCard extends HTMLElement {
     const r = this.shadowRoot, ui = this._ui, opts = r.getElementById("opts"), layout = s.selects.map(x => x.key).join(",");
     if (layout !== ui.menus) {
       ui.menus = layout; ui.opts = {};
-      opts.innerHTML = s.selects.map(x => `<label><span>${esc(x.label)}</span><select data-k="${esc(x.key)}"></select></label>`).join("");
+      opts.innerHTML = s.selects.map(x => x.many
+        ? `<div><span>${esc(x.label)}</span><button data-k="${esc(x.key)}" aria-controls="many"><span></span><ha-icon icon="mdi:chevron-down"></ha-icon></button></div>`
+        : `<label><span>${esc(x.label)}</span><select data-k="${esc(x.key)}"></select></label>`).join("");
     }
     for (const x of s.selects) {
+      if (x.many) continue;
       const sel = [...opts.querySelectorAll("select")].find(e => e.dataset.k === x.key), key = JSON.stringify([x.options, x.cur, this._lang]);
       sel?.parentElement.classList.toggle("wait", this._waiting(x.key, x.cur));
       if (!sel || ui.opts[x.key] === key || r.activeElement === sel) continue;
@@ -1805,6 +1851,44 @@ class ElectroluxApplianceCard extends HTMLElement {
         x.options.map(([v, t]) => `<option value="${esc(v)}"${v === (this._pend?.[x.key]?.v ?? x.cur) ? " selected" : ""}>${esc(t)}</option>`).join("");
     }
     opts.hidden = !s.selects.length;
+    this._renderMany(s);
+  }
+
+  // the menus of several values: what's ticked on their buttons, and the open one's panel. Its checkboxes are made again
+  // only when the values change, so an update from Home Assistant doesn't take the focus away.
+  _renderMany(s) {
+    const r = this.shadowRoot, ui = this._ui, $ = id => r.getElementById(id), menus = s.selects.filter(x => x.many);
+    for (const k of Object.keys(this._ticked)) {              // a menu or a value that's gone isn't ticked any more
+      const x = menus.find(m => m.key === k);
+      if (x) this._ticked[k] = this._ticked[k].filter(v => x.options.some(([o]) => o === v)); else delete this._ticked[k];
+    }
+    for (const x of menus) {
+      const el = [...$("opts").querySelectorAll("button")].find(e => e.dataset.k === x.key), names = Object.fromEntries(x.options);
+      const text = (this._ticked[x.key] || []).map(v => names[v]).join(", ") || "—";
+      el.firstElementChild.textContent = text;
+      el.setAttribute("aria-label", `${x.label}: ${text}`);
+      el.setAttribute("aria-expanded", String(this._open === x.key));
+    }
+    const x = menus.find(m => m.key === this._open), ticked = this._ticked[this._open] || [];
+    $("many").hidden = !x;
+    if (!x) { this._open = null; ui.many = null; return; }
+    const key = JSON.stringify([x.key, x.options]);
+    if (key !== ui.many) {
+      ui.many = key;
+      $("manyT").textContent = x.many.title;
+      $("manyL").innerHTML = x.options.map(([v, t]) => `<label><input type="checkbox" value="${esc(v)}"><span>${esc(t)}</span></label>`).join("");
+    }
+    for (const el of $("manyL").querySelectorAll("input")) el.checked = ticked.includes(el.value);
+    $("manyYes").textContent = ticked.length ? x.many.go(ticked.length) : x.many.none;
+    $("manyYes").disabled = !ticked.length;
+  }
+  // opens a menu of several values, or closes it (null), and moves the focus with it
+  _openMany(key) {
+    const r = this.shadowRoot, was = this._open;
+    this._open = key;
+    this._renderMenus(this._s);
+    if (this._open) r.querySelector("#manyL input")?.focus({ preventScroll: true });
+    else [...r.querySelectorAll("#opts button")].find(e => e.dataset.k === was)?.focus({ preventScroll: true });
   }
 
   // the icons by the status: connection, then remote control (when the appliance has it); the device's own name
@@ -1867,11 +1951,10 @@ class ElectroluxApplianceCard extends HTMLElement {
     if (late) this.shadowRoot.getElementById("err").textContent = this._L.noConfirm;
     return any ? { ...h, states } : h;
   }
-  // the question before a command (Stop, a room to clean): a = { key, text, run }, or null to close it
+  // the question before a command (Stop): a = { key, text, run }, or null to close it
   _ask(a) {
-    const r = this.shadowRoot, was = this._asking;
+    const r = this.shadowRoot;
     this._asking = a;
-    if (was?.sel && was !== a) was.sel.value = was.cur;     // a menu that asked goes back to what it showed
     r.getElementById("ask").hidden = !a;
     if (a) r.getElementById("askT").textContent = a.text;
   }
@@ -1921,7 +2004,7 @@ const EDITOR_LABELS = {
   appliance: "Appliance type", device: "Appliance", name: "Title",
   finish: "Finish", design: "Robot shape", cavity: "Oven cavity", language: "Language", colour: "Accent colour (e.g. #4fb3ff)",
   max_width: "Max width (e.g. 380px)", images: "Own images folder (e.g. /local/myimg/)",
-  selects: appliance => appliance === "vacuum" ? "Show suction menu" : ["washer", "dryer"].includes(appliance)
+  selects: appliance => appliance === "vacuum" ? "Show suction and rooms menus" : ["washer", "dryer"].includes(appliance)
     ? "Show programme / temperature / spin pickers" : "Show the menus (programme, temperature, mode, fan ...)",
 };
 

@@ -277,8 +277,10 @@ only that family has *Silent / Smart / Power*. If the guess is wrong, set `desig
 Each button only appears if the robot supports that command. The **Suction** menu lists the modes your robot
 supports and changes it straight away.
 
-**Clean a room.** Next to *Suction*, a **Room** menu lists the rooms the robot can clean on its own. Pick one,
-confirm, and the robot goes to clean it (Home Assistant's `vacuum.clean_area`). The menu shows when the robot is
+**Clean one or more rooms.** Next to *Suction*, a **Room** menu lists the rooms the robot can clean on its own. Tick
+the ones you want and press *Clean 2 rooms*: they're sent together, in the order you ticked them, as one cleaning
+(Home Assistant's `vacuum.clean_area`); the robot may choose its own route. If the robot has more than one map, pick
+rooms of the same map: the integration cleans one map at a time and skips the others. The menu shows when the robot is
 docked, idle, paused or returning, if it supports cleaning by room. It lists only the rooms you've matched to Home
 Assistant areas: on the robot's entity, open **Settings** and map its rooms to your areas. No areas mapped, no menu.
 
