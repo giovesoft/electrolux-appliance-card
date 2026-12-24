@@ -76,7 +76,7 @@ Or open it in the Marketplace straight away:
 ### Without the Marketplace
 
 1. Download `electrolux-appliance-card.js` from this repository and put it in your `config/www/` folder.
-2. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/electrolux-appliance-card.js?v=1.4.14`
+2. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/electrolux-appliance-card.js?v=1.4.15`
    as a **JavaScript module**.
 3. Refresh the browser. Change the `?v=` number whenever you replace the file, so the browser loads the new one.
 
